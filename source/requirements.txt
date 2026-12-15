@@ -1,0 +1,6 @@
+numpy
+Pillow
+mapbox-earcut
+mapbox-vector-tile
+mercantile
+shapely>=2.1

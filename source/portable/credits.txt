@@ -1,0 +1,17 @@
+West Palm Beach · Florida
+
+Map data © OpenStreetMap contributors.
+https://www.openstreetmap.org/copyright
+The adapted geographic database, including the portable city mesh and
+ground atlas, is offered under the Open Database License (ODbL) 1.0.
+https://opendatacommons.org/licenses/odbl/1-0/
+
+OpenFreeMap · OpenMapTiles · https://openfreemap.org/
+Elevation via AWS Terrain Tiles (Mapzen Terrarium, USGS and other sources)
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+
+Sky adapted from Industrial Sunset (Pure Sky) by Sergej Majboroda and
+Jarod Guest, Poly Haven, CC0.
+https://polyhaven.com/a/industrial_sunset_puresky
+

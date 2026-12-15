@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>West Palm Beach in 3D: a digital twin from open data</title>
+<meta name="claude:search" content="Project website for a live 3D digital twin of West Palm Beach, Florida, built from open map data by FAU's I-SMART and SPEED Lab. Visitors watch the city orbit in the hero, scroll through how vector tiles, terrain, streets and 114,454 building footprints become a 3D scene, drag a sunset-to-night slider, pan an interactive coverage map and open eight viewpoints in a WebGL viewer. It reads like a research project page or a city digital twin showcase.">
+<meta name="description" content="A live 3D model of West Palm Beach, Florida: 114,454 buildings around the Lake Worth Lagoon, built from open map data and rendered in your browser from sunset to night. By FAU I-SMART and the SPEED Lab.">
+<meta name="theme-color" content="#0b2a3a">
+<meta property="og:type" content="website">
+<meta property="og:title" content="West Palm Beach in 3D">
+<meta property="og:description" content="114,454 buildings around the Lake Worth Lagoon, built from open map data and rendered live in your browser. FAU I-SMART and the SPEED Lab.">
+<meta property="og:image" content="https://aimteaj.github.io/WPB-Digital-Twin/assets/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Dusk over the Lake Worth Lagoon: lagoon ground, sunset field, window-light accent, aqua for the expansion. Overpass descends from Highway Gothic, the lettering of Florida's road signs. */
+@font-face{font-family:Overpass;src:url(assets/fonts/overpass.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:dark;--lagoon:#0b2a3a;--deep:#061722;--sky:#f6b994;--sun:#ffb86b;--aqua:#7fe3e0;--ink:#eaf4f4;--haze:#a3bcc2;--line:rgba(234,244,244,.15);--t:0;--w:1240px}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:color-mix(in oklab,var(--lagoon),var(--deep) calc(var(--t)*100%));color:var(--ink);font:17px/1.6 Overpass,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+h1,h2,h3{font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:0}
+h2{font-size:clamp(32px,4.2vw,52px);max-width:18ch}
+h3{font-size:21px;letter-spacing:-.01em;line-height:1.2}
+p{margin:0 0 1em}
+a{color:inherit;text-underline-offset:3px}
+img{display:block;max-width:100%}
+.wrap{width:min(var(--w),100% - 2*clamp(16px,4vw,48px));margin-inline:auto}
+.lede{font-size:clamp(18px,1.6vw,21px);color:var(--haze);max-width:60ch}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border-radius:999px;font:700 16px/1 Overpass,sans-serif;text-decoration:none;border:1.5px solid var(--line);color:var(--ink);background:rgba(6,23,34,.35);backdrop-filter:blur(8px);cursor:pointer}
+.btn:hover{border-color:var(--ink)}
+.btn.go{background:var(--sun);border-color:var(--sun);color:var(--deep)}
+.btn.go:hover{background:#ffc98a}
+:focus-visible{outline:2px solid var(--sun);outline-offset:3px}
+section{padding-block:clamp(72px,10vw,140px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<style>
+.nav{position:fixed;inset:0 0 auto;z-index:20;transition:background .3s,border-color .3s;border-bottom:1px solid transparent}
+.nav.solid{background:rgba(6,23,34,.86);backdrop-filter:blur(14px);border-color:var(--line)}
+.nav .wrap{display:flex;align-items:center;gap:20px;height:64px}
+.mark{display:flex;align-items:center;gap:10px;font-weight:800;text-decoration:none;font-size:17px;letter-spacing:-.01em;flex:none}
+.mark img{width:30px;height:30px}
+.links{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.links a{flex:none;padding:10px 12px;border-radius:8px;text-decoration:none;font-size:15px;color:var(--haze)}
+.links a:hover,.links a.on{color:var(--ink);background:rgba(234,244,244,.07)}
+.nav .btn{min-height:40px;padding:0 16px;font-size:15px;flex:none}
+@media (max-width:900px){.nav{position:absolute}.links{display:none}.nav .btn{margin-left:auto}}
+</style>
+<nav class="nav" id="nav" aria-label="Sections">
+  <div class="wrap">
+    <a class="mark" href="#top"><img src="assets/img/favicon.svg" alt="">West Palm Beach twin</a>
+    <div class="links">
+      <a href="#process">How it's built</a>
+      <a href="#time">Sunset to night</a>
+      <a href="#map">Coverage map</a>
+      <a href="#views">Viewpoints</a>
+      <a href="#run">Run it</a>
+      <a href="#about">About</a>
+    </div>
+    <a class="btn go" href="explore/index.html">Open 3D viewer</a>
+  </div>
+</nav>
+
+<style>
+.hero{position:relative;min-height:max(600px,100svh);display:flex;align-items:flex-end;padding:0;overflow:hidden;isolation:isolate}
+.hero>img,.hero iframe{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0;z-index:-2}
+.hero iframe{z-index:-3}
+.hero>img{transition:opacity 1.8s ease}
+.hero.live>img{opacity:0}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(6,23,34,.55),transparent 22%,transparent 45%,rgba(11,42,58,.9) 88%,var(--lagoon))}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:end;padding-bottom:clamp(36px,6vw,72px)}
+.hero h1{font-size:clamp(44px,7.4vw,104px);letter-spacing:-.035em;line-height:.95;max-width:11ch;text-wrap:balance}
+.hero .lede{color:var(--ink);margin:20px 0 28px;max-width:52ch}
+.hero .who{font-size:15px;color:var(--haze);margin:0 0 22px}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.readout{justify-self:end;text-align:right;font-size:14px;color:var(--haze);line-height:1.5}
+.readout b{display:block;color:var(--ink);font-weight:600;font-size:15px}
+.readout button{margin-top:8px;background:none;border:1px solid var(--line);color:var(--haze);border-radius:999px;padding:0 12px;min-height:34px;font:13px Overpass,sans-serif;cursor:pointer}
+.readout button:hover{color:var(--ink)}
+.readout .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--haze);margin-right:6px;vertical-align:1px}
+.hero.live .readout .dot{background:var(--aqua);box-shadow:0 0 0 4px rgba(127,227,224,.2)}
+@media (max-width:760px){.hero .wrap{grid-template-columns:1fr}.readout{justify-self:start;text-align:left}}
+</style>
+<header class="hero" id="top">
+  <img src="assets/img/hero.jpg" srcset="assets/img/hero-1280.jpg 1280w, assets/img/hero.jpg 1920w" sizes="100vw" alt="The West Palm Beach skyline across the Lake Worth Lagoon at sunset, rendered from the 3D model, with the Royal Park Bridge and tower reflections on the water" fetchpriority="high">
+  <div class="wrap">
+    <div>
+      <h1>West Palm Beach, in 3D</h1>
+      <p class="lede">114,454 buildings around the Lake Worth Lagoon, built from open map data and drawn live by your browser, from sunset into night.</p>
+      <p class="who">A digital twin from FAU's I-SMART and the SPEED Lab, made for West Palm Beach.</p>
+      <div class="cta">
+        <a class="btn go" href="explore/index.html">Fly over the city</a>
+        <a class="btn" href="#process">See how it's built</a>
+      </div>
+    </div>
+    <div class="readout" aria-live="off">
+      <span><span class="dot"></span><span id="liveLabel">Still frame from the model</span></span>
+      <b id="coords">26.7073° N, 80.0409° W</b>
+      <span id="alt">119 m above the lagoon</span><br>
+      <button id="livePause" hidden>Pause motion</button>
+    </div>
+  </div>
+</header>
+
+<style>
+.band{background:var(--sky);color:var(--lagoon);padding-block:clamp(56px,8vw,104px)}
+.band .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(32px,6vw,96px);align-items:start}
+.band p.big{font-size:clamp(22px,2.3vw,30px);line-height:1.3;font-weight:500;letter-spacing:-.01em;margin:0;max-width:30ch}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 32px;margin:0}
+.figs div{border-top:2px solid rgba(11,42,58,.35);padding-top:12px}
+.figs dt{font-size:clamp(34px,3.6vw,50px);font-weight:800;letter-spacing:-.03em;line-height:1}
+.figs dd{margin:8px 0 0;font-size:15px;line-height:1.4;max-width:22ch}
+@media (max-width:820px){.band .wrap{grid-template-columns:1fr}}
+</style>
+<section class="band" aria-label="The model in figures">
+  <div class="wrap">
+    <p class="big">We took 108 open vector tiles and nine elevation tiles and turned them into a city you can fly through: every mapped street, waterway and building footprint from Clematis Street to the Atlantic, out to the suburbs in every direction, lit by a sun you control.</p>
+    <dl class="figs">
+      <div><dt>1.93M</dt><dd>triangles streamed to your graphics card</dd></div>
+      <div><dt>460 km²</dt><dd>of land, lagoon and ocean, 17.9 by 25.7 km</dd></div>
+      <div><dt>5,845 km</dt><dd>of streets decoded, from service lanes to I‑95</dd></div>
+      <div><dt>41</dt><dd>footprints mapped above 50 m; the tallest reaches 130 m</dd></div>
+    </dl>
+  </div>
+</section>
+
+<style>
+#process .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,5vw,80px)}
+#process header{grid-column:1/-1;max-width:62ch}
+#process header p{margin-top:18px}
+.stage{position:sticky;top:84px;height:calc(100vh - 110px);max-height:900px;display:grid;place-items:center}
+.plate{position:relative;height:100%;aspect-ratio:2000/2868;max-width:100%;border-radius:18px;overflow:hidden;background:#071d29;border:1px solid var(--line)}
+.plate .zoom{position:absolute;inset:0;transition:transform 1.4s cubic-bezier(.3,.1,.2,1)}
+.plate .zoom img{position:absolute;inset:0;width:100%;height:100%;transition:opacity .9s ease;opacity:0}
+.plate .zoom img.base{opacity:1}
+.plate .zoom svg{position:absolute;inset:0;width:100%;height:100%;transition:opacity .9s;opacity:0}
+.plate>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1s ease}
+.plate .tag{position:absolute;left:12px;bottom:12px;right:12px;font-size:13px;color:var(--haze);background:rgba(6,23,34,.75);padding:6px 10px;border-radius:8px;width:fit-content}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{min-height:72vh;display:flex;flex-direction:column;justify-content:center;padding:24px 0;opacity:.38;transition:opacity .5s;counter-increment:s}
+.steps li.on{opacity:1}
+.steps li::before{content:"Step " counter(s) " of 7";font-size:14px;color:var(--sun);font-weight:600;margin-bottom:10px}
+.steps h3{font-size:clamp(24px,2.4vw,32px);letter-spacing:-.02em;line-height:1.1;margin-bottom:14px;max-width:20ch}
+.steps p{color:var(--haze);max-width:46ch}
+.steps p b{color:var(--ink);font-weight:600}
+.key{display:inline-block;width:.8em;height:.8em;border-radius:2px;vertical-align:-.05em;margin-right:4px}
+@media (max-width:900px){
+ #process .wrap{grid-template-columns:1fr}
+ .stage{top:0;height:48vh;z-index:2;padding:8px 0;background:rgba(11,42,58,.94);backdrop-filter:blur(10px);margin-inline:calc(-1*clamp(16px,4vw,48px))}
+ .steps li{min-height:auto;padding:28px 0;opacity:1}
+ .steps{margin-top:-8px}
+ .steps li:first-child{padding-top:36px}
+}
+</style>
+<section id="process">
+  <div class="wrap">
+    <header>
+      <h2>From map tiles to a city in seven steps</h2>
+      <p class="lede">Each picture on this page comes from the project's own files. The map at the side is drawn from the same 108 tiles the 3D scene is built from; scroll and it adds one layer at a time.</p>
+    </header>
+    <div class="stage" aria-hidden="true">
+      <div class="plate" id="plate">
+        <div class="zoom" id="zoom">
+          <img class="base" src="assets/map/base.webp" alt="">
+          <img data-l="terrain" src="assets/map/terrain.webp" alt="" loading="lazy">
+          <img data-l="green" src="assets/map/green.webp" alt="" loading="lazy">
+          <img data-l="water" src="assets/map/water.webp" alt="" loading="lazy">
+          <img data-l="roads" src="assets/map/roads.webp" alt="" loading="lazy">
+          <img data-l="orig" src="assets/map/bldg_original.webp" alt="" loading="lazy">
+          <img data-l="exp" src="assets/map/bldg_expanded.webp" alt="" loading="lazy">
+          <img data-l="tiles" src="assets/map/tiles.webp" alt="" loading="lazy">
+          <svg data-l="ring" viewBox="0 0 2000 2868"><rect x="491.6" y="410.3" width="1966.5" height="1966.5" fill="none" stroke="#ffb86b" stroke-width="5" stroke-dasharray="18 14"/></svg>
+        </div>
+        <img id="plateRender" src="assets/img/step7.jpg" alt="" loading="lazy">
+        <span class="tag" id="plateTag">108 vector tiles, each 2,184 m across</span>
+      </div>
+    </div>
+    <ol class="steps" id="steps">
+      <li data-show="tiles" data-tag="108 vector tiles, each 2,184 m across">
+        <h3>Fetch the city as vector tiles</h3>
+        <p>A November 2026 snapshot of <b>OpenFreeMap</b> at zoom 14 covers the area in 108 tiles. Decoding them gives water, land use, transportation lines and <b>129,627 building polygons</b>, each with its OpenStreetMap height where one exists.</p>
+      </li>
+      <li data-show="terrain" data-tag="Elevation from nine Terrarium tiles, clamped to 1–18 m">
+        <h3>Shape the ground</h3>
+        <p>Nine <b>AWS Terrarium</b> elevation tiles lift the land. You can see the Atlantic Coastal Ridge running north to south just inland of the lagoon. Samples are clamped to 1–18 m and all water sits at zero, which keeps the scene readable but rules it out for flood analysis.</p>
+      </li>
+      <li data-show="water green" data-tag="126.9 km² of water inside the frame">
+        <h3>Draw the water</h3>
+        <p>The <b>Lake Worth Lagoon</b>, Clear Lake, the canals and the Atlantic are merged into one water surface. Everything else becomes land, tinted by parks and land cover, and is painted into a 6,144-pixel ground atlas the renderer drapes over the terrain.</p>
+      </li>
+      <li data-show="water green roads" data-zoom="2.2" data-at="1474,1394" data-tag="Downtown, with streets by class">
+        <h3>Lay the streets</h3>
+        <p>Road class sets the width, from 4 m service lanes to 13 m motorways. Bridges are lifted to deck height and tunnels are skipped. Within 3 km of downtown, major segments get <b>looping cars</b> with headlights, so the city moves even when you don't.</p>
+      </li>
+      <li data-show="water roads orig ring" data-zoom="1.18" data-at="1474,1394" data-tag="Core: 64,454 footprints inside the dashed 8.8 km square">
+        <h3>Raise the core city</h3>
+        <p><span class="key" style="background:var(--sun)"></span><b>64,454 footprints</b> within 8.8 km of downtown are kept if they are valid and larger than 6 m², then extruded to their OpenStreetMap render height. Windows, rooftop plant and façades are generated, not surveyed.</p>
+      </li>
+      <li data-show="water roads orig exp ring" data-tag="Expansion: 50,000 more footprints, out to 12.7 km">
+        <h3>Push the edges out</h3>
+        <p><span class="key" style="background:var(--aqua)"></span>The nearest <b>50,000 additional footprints</b> beyond that square are added in order of distance, with exact duplicates removed. Coverage now reaches 12.7 km from downtown and takes in Riviera Beach, Lake Worth Beach and the western suburbs.</p>
+      </li>
+      <li data-show="render" data-tag="Rendered by the WebGL 2 viewer at dusk">
+        <h3>Light it, reflect it, hand it to the browser</h3>
+        <p>Everything is packed into one 18 MB file of half-metre-quantized triangles. In the browser, <b>WebGL 2</b> adds two shadow maps, a planar reflection of the lagoon, a sky panorama and window lights that switch on as the sun goes down. Distant cells beyond the haze are skipped.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<style>
+#time{padding-top:0}
+#time .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:clamp(28px,5vw,64px);align-items:end}
+.frames{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#000}
+.frames img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.frames img+img{opacity:0}
+.slider{margin-top:18px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;font-size:15px;color:var(--haze)}
+.slider input{width:100%;accent-color:var(--sun);height:44px}
+.sunread{font-size:clamp(40px,5vw,64px);font-weight:800;letter-spacing:-.03em;line-height:1;margin:22px 0 6px;color:var(--sun)}
+.sunread+p{color:var(--haze);font-size:15px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.chips button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink);font:15px Overpass,sans-serif;cursor:pointer}
+.chips button:hover{border-color:var(--ink)}
+@media (max-width:860px){#time .wrap{grid-template-columns:1fr}}
+</style>
+<section id="time">
+  <div class="wrap">
+    <div>
+      <h2>One sun, from golden hour to civil dusk</h2>
+      <p class="lede" style="margin-top:18px">The twin has a single light. Drag it down and the shadows lengthen, the sky cools, the lagoon darkens and the towers and streets light up.</p>
+      <p class="sunread" id="sunread">8.8°</p>
+      <p id="sunnote">Sun above the horizon</p>
+      <div class="chips">
+        <button data-t="0">Sunset</button><button data-t=".45">Dusk</button><button data-t="1">Night</button>
+      </div>
+    </div>
+    <div>
+      <div class="frames" id="frames">
+        <img src="assets/img/time-0.jpg" alt="Royal Park Bridge and downtown towers across the lagoon, rendered with the sun 8.8 degrees above the horizon" loading="lazy">
+        <img src="assets/img/time-1.jpg" alt="The same view at dusk with the sun on the horizon and window lights coming on" loading="lazy">
+        <img src="assets/img/time-2.jpg" alt="The same view at night with lit windows and streets" loading="lazy">
+      </div>
+      <label class="slider"><span>Sunset</span><input type="range" id="tod" min="0" max="1" step=".01" value="0" aria-label="Time of day"><span>Night</span></label>
+      <p style="font-size:14px;color:var(--haze);margin:6px 0 0">Three frames rendered by the twin at fixed sun heights and blended as you drag. The live viewer computes every step in between.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+#map{padding-top:0}
+#map header{display:flex;flex-wrap:wrap;gap:16px 48px;align-items:end;justify-content:space-between;margin-bottom:28px}
+#map header p{margin:0}
+.atlas{position:relative;height:min(78vh,820px);min-height:460px;border-radius:18px;overflow:hidden;background:#071d29;border:1px solid var(--line);touch-action:none;cursor:grab;user-select:none}
+.atlas:active{cursor:grabbing}
+.world{position:absolute;left:0;top:0;width:2000px;height:2868px;transform-origin:0 0}
+.world img,.world svg{position:absolute;inset:0;width:100%;height:100%;transition:opacity .35s}
+.world svg .cone{fill:rgba(255,184,107,.13);stroke:rgba(255,184,107,.65);vector-effect:non-scaling-stroke;stroke-width:1.2}
+.pins{position:absolute;inset:0;pointer-events:none}
+.pin{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;width:34px;height:34px;border-radius:50%;border:2px solid var(--deep);background:var(--sun);color:var(--deep);font:800 15px/1 Overpass,sans-serif;cursor:pointer;display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.pin:hover,.pin[aria-expanded=true]{background:#fff}
+.mapwrap{position:relative}
+.panel{position:absolute;left:14px;top:14px;width:248px;max-height:calc(100% - 28px);overflow:auto;background:rgba(6,23,34,.84);backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:14px;padding:10px;z-index:3}
+.panel h3{font-size:15px;margin:4px 6px 8px;color:var(--haze);font-weight:600}
+.panel label{display:grid;grid-template-columns:16px 1fr auto;gap:10px;align-items:center;padding:8px 6px;border-radius:8px;font-size:15px;cursor:pointer;min-height:40px}
+.panel label:hover{background:rgba(234,244,244,.06)}
+.panel label small{color:var(--haze);font-size:13px}
+.panel input{accent-color:var(--sun);width:16px;height:16px;margin:0}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.zoombtns{position:absolute;right:14px;top:14px;display:grid;gap:6px;z-index:3}
+.zoombtns button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:rgba(6,23,34,.84);color:var(--ink);font:700 20px/1 Overpass,sans-serif;cursor:pointer}
+.mapfoot{position:absolute;right:14px;bottom:14px;left:auto;display:flex;gap:14px;align-items:flex-end;font-size:13px;color:var(--haze);background:rgba(6,23,34,.78);padding:8px 12px;border-radius:10px;z-index:3}
+.scale i{display:block;height:6px;border:2px solid var(--ink);border-top:0;margin-top:3px}
+.card{position:absolute;z-index:4;width:280px;background:#0d3245;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.card img{aspect-ratio:16/9;object-fit:cover;width:100%}
+.card div{padding:12px 14px 14px}
+.card h3{font-size:18px;margin-bottom:4px}
+.card p{font-size:14px;color:var(--haze);margin:0 0 12px}
+.card .btn{min-height:40px;font-size:14px;padding:0 16px}
+.card .x{position:absolute;top:8px;right:8px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(6,23,34,.75);color:var(--ink);font-size:18px;cursor:pointer}
+@media (max-width:760px){.panel{position:static;width:auto;max-height:none;margin-bottom:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}.panel h3{display:none}.panel label{grid-template-columns:16px minmax(0,1fr);font-size:14px}.panel label small{display:none}.atlas{height:62vh;min-height:400px}.mapfoot .hint{display:none}}
+</style>
+<section id="map">
+  <div class="wrap">
+    <header>
+      <h2>Everything the model covers</h2>
+      <p class="lede" style="max-width:46ch">Drag to pan. Click the map and scroll, pinch, or use the buttons to zoom. Numbered pins are the viewer's eight viewpoints; each wedge shows what that camera sees.</p>
+    </header>
+    <div class="mapwrap">
+      <div class="panel" id="layers">
+        <h3>Layers</h3>
+      </div>
+      <div class="atlas" id="atlas" tabindex="0" aria-label="Interactive coverage map of the model. Use the plus and minus buttons or the keyboard arrows to move.">
+        <div class="world" id="world">
+          <img src="assets/map/base.webp" alt="">
+          <img data-m="terrain" src="assets/map/terrain.webp" alt="" style="opacity:0" loading="lazy">
+          <img data-m="green" src="assets/map/green.webp" alt="" loading="lazy">
+          <img data-m="water" src="assets/map/water.webp" alt="" loading="lazy">
+          <img data-m="roads" src="assets/map/roads.webp" alt="" loading="lazy">
+          <img data-m="orig" src="assets/map/bldg_original.webp" alt="" loading="lazy">
+          <img data-m="exp" src="assets/map/bldg_expanded.webp" alt="" loading="lazy">
+          <img data-m="tiles" src="assets/map/tiles.webp" alt="" style="opacity:0" loading="lazy">
+          <svg data-m="views" viewBox="0 0 2000 2868" id="cones"></svg>
+          <svg data-m="ring" viewBox="0 0 2000 2868" style="opacity:0"><rect x="491.6" y="410.3" width="1966.5" height="1966.5" fill="none" stroke="#ffb86b" stroke-width="5" stroke-dasharray="18 14"/></svg>
+        </div>
+        <div class="pins" id="pins"></div>
+        <div class="zoombtns"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Show the whole area" style="font-size:13px">Fit</button></div>
+        <div class="mapfoot"><span class="hint" id="cursor">26.7120° N, 80.0500° W</span><span class="scale" id="scale">1 km<i style="width:100px"></i></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+#views{padding-top:0}
+#views header{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:end;justify-content:space-between;margin-bottom:28px}
+.strip{display:grid;grid-auto-flow:column;grid-auto-columns:min(620px,82vw);gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px max(16px,(100vw - var(--w))/2) 18px;scrollbar-width:thin;scrollbar-color:rgba(234,244,244,.25) transparent}
+.strip figure{margin:0;scroll-snap-align:center;display:grid;gap:12px}
+.strip a.shot{position:relative;display:block;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#071d29}
+.strip a.shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .6s,transform 1.2s}
+.strip a.shot img.n{opacity:0}
+.strip.night a.shot img.n{opacity:1}
+.strip a.shot:hover img{transform:scale(1.03)}
+.strip a.shot span{position:absolute;left:12px;bottom:12px;background:rgba(6,23,34,.8);padding:6px 12px;border-radius:999px;font-size:14px;font-weight:600}
+.strip figcaption{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:baseline}
+.strip figcaption b{font-size:28px;font-weight:800;color:var(--sun);line-height:1;grid-row:span 2}
+.strip figcaption h3{font-size:20px}
+.strip figcaption p{margin:0;color:var(--haze);font-size:15px}
+.stripnav{display:flex;gap:8px;align-items:center}
+.stripnav button{min-height:44px;min-width:44px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink);font:600 15px Overpass,sans-serif;padding:0 16px;cursor:pointer}
+.stripnav button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
+</style>
+<section id="views">
+  <div class="wrap">
+    <header>
+      <div>
+        <h2>Eight places to start</h2>
+        <p class="lede" style="margin-top:16px;max-width:52ch">Each frame was rendered by the twin itself. Open any of them and the viewer lands on that exact camera, ready to orbit.</p>
+      </div>
+      <div class="stripnav">
+        <button id="nightToggle" aria-pressed="false">Show at night</button>
+        <button id="prev" aria-label="Previous viewpoint">‹</button>
+        <button id="next" aria-label="Next viewpoint">›</button>
+      </div>
+    </header>
+  </div>
+  <div class="strip" id="strip" tabindex="0" aria-label="Viewpoints"></div>
+</section>
+
+<style>
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(36px,6vw,96px)}
+.uses{display:grid;gap:0;margin:0;padding:0;list-style:none}
+.uses li{padding:22px 0;border-top:1px solid var(--line)}
+.uses li:last-child{border-bottom:1px solid var(--line)}
+.uses h3{margin-bottom:8px}
+.uses p{color:var(--haze);margin:0;max-width:52ch}
+.later{color:var(--aqua);font-size:14px;font-weight:600;display:block;margin-bottom:6px}
+@media (max-width:860px){.split{grid-template-columns:1fr}}
+</style>
+<section id="why" style="padding-top:0">
+  <div class="wrap split">
+    <div>
+      <h2>A shared picture of the city</h2>
+      <p class="lede" style="margin-top:18px">Planning conversations go better when everyone is looking at the same streets. The twin runs on an ordinary laptop with nothing to install, so residents, city staff, students and researchers can open the same view from a link.</p>
+      <p class="lede">For the SPEED Lab it is also a testbed: a real, bounded city in which to study how vision and language models see, describe and reason about physical places, and how to keep those answers trustworthy.</p>
+    </div>
+    <ul class="uses">
+      <li><h3>Public engagement</h3><p>Show a neighbourhood, a waterfront or a corridor in context, at any time of day, in a meeting or on a phone.</p></li>
+      <li><h3>Teaching</h3><p>A complete, readable pipeline from open data to real-time graphics for courses in AI, data and computing at FAU.</p></li>
+      <li><h3>AI research</h3><p>Rendered views with known geometry give multimodal models questions that have checkable answers.</p></li>
+      <li><span class="later">Next</span><h3>Live data and scenarios</h3><p>We are exploring links to I-SMART sensor networks and research-only views of storm and flooding scenarios, with the limits below kept in plain sight.</p></li>
+    </ul>
+  </div>
+</section>
+
+<style>
+#limits{padding-top:0}
+.limits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;margin-top:36px;border-radius:18px;overflow:hidden}
+@media (max-width:900px){.limits{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.limits{grid-template-columns:1fr}}
+.limits div{background:rgba(234,244,244,.05);padding:22px 22px 24px}
+.limits h3{font-size:18px;margin-bottom:8px}
+.limits p{font-size:15px;color:var(--haze);margin:0}
+.limits .warn{background:var(--sky);color:var(--lagoon);display:flex;flex-direction:column;justify-content:flex-end}
+.limits .warn p{color:var(--lagoon);font-size:clamp(20px,2vw,26px);font-weight:700;line-height:1.2;letter-spacing:-.01em}
+</style>
+<section id="limits">
+  <div class="wrap">
+    <h2>What the model is, and what it isn't</h2>
+    <div class="limits">
+      <div><h3>Footprints are mapped</h3><p>Outlines come from OpenStreetMap through OpenFreeMap. The 114,454 polygons include building parts and possible tile seams, so they are not a count of unique structures.</p></div>
+      <div><h3>Heights are partly assumed</h3><p>Heights use each feature's render height, which falls back to a default where nothing is mapped. Half of all footprints are 5 m tall or less in the data.</p></div>
+      <div><h3>Surfaces are synthetic</h3><p>Façades, windows, rooftop equipment, street lights, road widths and cars are generated. Cars loop on segments without routing.</p></div>
+      <div><h3>Terrain is simplified</h3><p>Elevation is clamped to 1–18 m and water is flat at zero, so roads or buildings can sit slightly buried or floating. Bridge decks use an approximate height.</p></div>
+      <div><h3>Coverage has an edge</h3><p>The model stops about 12.7 km from downtown and leaves out the western portions of the city. Positions and altitudes in the viewer are approximate.</p></div>
+      <div class="warn"><p>It is a picture for exploring and discussing the city. Do not use it for surveying, navigation or flood analysis.</p></div>
+    </div>
+  </div>
+</section>
+
+<style>
+#run{padding-top:0}
+#run .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:clamp(32px,5vw,72px);align-items:start}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:-1px}
+.tabs button{min-height:44px;padding:0 16px;border:1px solid transparent;border-bottom:0;border-radius:10px 10px 0 0;background:none;color:var(--haze);font:600 15px Overpass,sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{background:#082230;border-color:var(--line);color:var(--ink)}
+.code{position:relative;background:#082230;border:1px solid var(--line);border-radius:0 14px 14px 14px}
+.code pre{margin:0;padding:22px 22px 20px;overflow-x:auto;font:14px/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#d7ecec}
+.code pre .c{color:#7d9aa2}
+.code p{margin:0;padding:0 22px 20px;font-size:14px;color:var(--haze)}
+.copy{position:absolute;top:10px;right:10px;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:#0b2a3a;color:var(--ink);font:600 13px Overpass,sans-serif;cursor:pointer}
+.need{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:12px}
+.need li{padding-left:22px;position:relative;color:var(--haze)}
+.need li::before{content:"";position:absolute;left:0;top:.62em;width:9px;height:9px;border-radius:50%;background:var(--aqua)}
+.need b{color:var(--ink);font-weight:600}
+@media (max-width:900px){#run .wrap{grid-template-columns:1fr}}
+</style>
+<section id="run">
+  <div class="wrap">
+    <div>
+      <h2>Run it, rebuild it, film it</h2>
+      <p class="lede" style="margin-top:18px">The whole pipeline is in this repository, including the tiles, so you can rebuild the scene offline.</p>
+      <ul class="need">
+        <li><b>To view:</b> a current desktop browser with WebGL 2 and hardware acceleration.</li>
+        <li><b>To rebuild:</b> Python 3.11 or 3.12 and about 500 MB of disk for baked files.</li>
+        <li><b>To render a film natively:</b> a Mac that supports Metal ray tracing. This target has not yet been compiled or tested for the West Palm Beach adaptation.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="tabs" role="tablist" id="tabs"></div>
+      <div class="code" role="tabpanel" id="panel" aria-labelledby="">
+        <button class="copy" id="copy">Copy</button>
+        <pre id="cmd"></pre>
+        <p id="cmdNote"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+#about{padding-top:0}
+.orgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:20px;margin-top:36px}
+.org{padding:26px;border-radius:18px;background:rgba(234,244,244,.05);border:1px solid var(--line)}
+.org h3{font-size:24px;margin-bottom:4px}
+.org .full{color:var(--sun);font-size:15px;font-weight:600;margin-bottom:14px;display:block}
+.org p{color:var(--haze);font-size:16px}
+.org a{color:var(--ink)}
+.cite{margin-top:56px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:clamp(28px,5vw,72px);align-items:start}
+.cite pre{margin:0;background:#082230;border:1px solid var(--line);border-radius:14px;padding:20px;overflow-x:auto;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#d7ecec;position:relative}
+.credits{margin:0;padding:0;list-style:none;display:grid;gap:10px;font-size:15px;color:var(--haze)}
+.credits b{color:var(--ink);font-weight:600}
+@media (max-width:860px){.cite{grid-template-columns:1fr}}
+</style>
+<section id="about">
+  <div class="wrap">
+    <h2>Who is behind it</h2>
+    <div class="orgs">
+      <div class="org">
+        <h3>I-SMART</h3>
+        <span class="full">Institute for Smarter Cities, Spaces, and Health</span>
+        <p>Founded at Florida Atlantic University in 2015 to bring together sensing, communication and intelligent systems. Its long collaboration with the City of West Palm Beach has turned downtown into a living laboratory for smart-city technology.</p>
+      </div>
+      <div class="org">
+        <h3>SPEED Lab</h3>
+        <span class="full">Secure Prediction, Edge AI and Multimodal LLM Lab</span>
+        <p>Directed by Dr. Ahmed Imteaj in FAU's Department of Electrical Engineering and Computer Science. The lab studies vision-language models, trustworthy AI and edge intelligence for the physical world. <a href="https://speedlab.network">speedlab.network</a></p>
+      </div>
+      <div class="org">
+        <h3>For West Palm Beach</h3>
+        <span class="full">Lake Worth Lagoon to the Atlantic</span>
+        <p>The model centres on downtown West Palm Beach at 26.712° N, 80.050° W and takes in Palm Beach and neighbouring municipalities. Questions and collaboration requests: aimteaj@fau.edu</p>
+      </div>
+    </div>
+    <div class="cite">
+      <div>
+        <h3 style="font-size:24px;margin-bottom:14px">Credits</h3>
+        <ul class="credits">
+          <li><b>Map data</b> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. The adapted geographic database, including the city mesh and ground atlas, is offered under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License 1.0</a>.</li>
+          <li><b>Vector tiles</b> from <a href="https://openfreemap.org/">OpenFreeMap</a> and OpenMapTiles.</li>
+          <li><b>Elevation</b> from AWS Terrain Tiles (Mapzen Terrarium, USGS and other sources).</li>
+          <li><b>Sky</b>: Industrial Sunset (Pure Sky) by Sergej Majboroda and Jarod Guest, Poly Haven, CC0.</li>
+          <li><b>Renderer</b> adapted from <a href="https://github.com/elcronos/perth-synthetic-reality">Perth Synthetic Reality</a> by elcronos and contributors, MIT License.</li>
+          <li><b>Type</b>: Overpass, SIL Open Font License.</li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="font-size:24px;margin-bottom:14px">Cite this project</h3>
+        <pre id="bib">@misc{wpb_twin_2026,
+  title        = {West Palm Beach in 3D: An Open-Data Digital Twin
+                  of the Lake Worth Lagoon},
+  author       = {{SPEED Lab} and {I-SMART}},
+  organization = {Florida Atlantic University},
+  year         = {2026},
+  howpublished = {\url{https://aimteaj.github.io/WPB-Digital-Twin/}},
+  note         = {Map data (c) OpenStreetMap contributors, ODbL 1.0}
+}</pre>
+        <button class="copy" id="copyBib" style="position:static;margin-top:12px">Copy citation</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+footer.foot{padding:64px 0 48px;border-top:1px solid var(--line);font-size:15px;color:var(--haze)}
+footer.foot .wrap{display:flex;flex-wrap:wrap;gap:20px 40px;justify-content:space-between;align-items:end}
+footer.foot b{display:block;color:var(--ink);font-size:clamp(26px,3vw,38px);font-weight:800;letter-spacing:-.02em;line-height:1.05;margin-bottom:10px}
+footer.foot nav{display:flex;gap:6px 18px;flex-wrap:wrap}
+</style>
+<footer class="foot">
+  <div class="wrap">
+    <div>
+      <b>See West Palm Beach after dark.</b>
+      <a class="btn go" href="explore/index.html?view=0&amp;night=1">Open the viewer at night</a>
+    </div>
+    <nav aria-label="Footer">
+      <a href="explore/index.html">3D viewer</a>
+      <a href="#process">How it's built</a>
+      <a href="#run">Source</a>
+      <a href="LICENSE">MIT License</a>
+      <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+{
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Shared data: the viewer's eight presets (east, elevation, south, radius, yaw, pitch).
+const VIEWS = [
+  ["Waterfront", "Downtown skyline over the Lake Worth Lagoon", [-270,48,100,1340,1.21,.16]],
+  ["Royal Park Bridge", "The lagoon crossing to Palm Beach", [270,35,810,1050,2.28,.22]],
+  ["Clematis Street", "The downtown street grid from above", [-540,40,-142,780,1.53,.32]],
+  ["Clear Lake", "Looking across Clear Lake and the interchange", [-1990,40,-160,2000,-1.46,.35]],
+  ["Palm Beach", "From the barrier island back toward the mainland", [1420,30,-270,1560,1.65,.22]],
+  ["North expansion", "Neighbourhoods and canals near the northern edge", [-5500,25,-11200,1190,.14,.62]],
+  ["South expansion", "The street grid toward Lake Worth Beach", [-520,24,10500,1300,2.88,.54]],
+  ["West expansion", "Lakes and cul-de-sacs at the western edge", [-10500,28,-500,1180,-1.38,.56]],
+];
+const MAP = { x0: -13200, z0: -12472.536, mpp: 8.95, W: 2000, H: 2868 };
+const toPx = (x, z) => [(x - MAP.x0) / MAP.mpp, (z - MAP.z0) / MAP.mpp];
+const latlon = (x, z) => `${(26.712 - z / 111000).toFixed(4)}° N, ${(80.05 - x / 99500).toFixed(4)}° W`;
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// Nav: solid background after the hero, highlight the current section, darken the page toward night.
+const nav = $("#nav"), hero = $(".hero");
+const onScroll = () => {
+  nav.classList.toggle("solid", scrollY > innerHeight * 0.6);
+  const t = Math.min(1, Math.max(0, (scrollY - innerHeight) / (document.documentElement.scrollHeight - 2 * innerHeight)));
+  document.documentElement.style.setProperty("--t", t.toFixed(3));
+};
+addEventListener("scroll", onScroll, { passive: true }); onScroll();
+const navObs = new IntersectionObserver((es) => es.forEach((e) => {
+  if (e.isIntersecting) $$(".links a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id));
+}), { rootMargin: "-45% 0px -50% 0px" });
+$$("section[id]").forEach((s) => navObs.observe(s));
+
+// Hero: on capable desktops, fade in the live twin behind the title.
+(() => {
+  const ok = (() => { try { return !!document.createElement("canvas").getContext("webgl2"); } catch { return false; } })();
+  const conn = navigator.connection || {};
+  if (!ok || reduce || conn.saveData || innerWidth < 900 || !matchMedia("(pointer: fine)").matches) return;
+  const label = $("#liveLabel"), btn = $("#livePause");
+  let frame, paused = false;
+  addEventListener("load", () => setTimeout(() => {
+    frame = document.createElement("iframe");
+    frame.title = "Live 3D view of West Palm Beach, orbiting the Royal Park Bridge";
+    frame.tabIndex = -1;
+    frame.src = "explore/index.html?embed=1&view=1&night=0.45&cam=270,35,810,700,2.0,0.12";
+    hero.prepend(frame);
+    label.textContent = "Loading the live model";
+  }, 700));
+  addEventListener("message", (e) => {
+    const d = e.data || {};
+    if (d.source !== "wpb" || !frame || e.source !== frame.contentWindow) return;
+    if (d.type === "progress") label.textContent = `Loading the live model, ${Math.round(d.value * 100)}%`;
+    if (d.type === "ready") { hero.classList.add("live"); label.textContent = "Live from the model"; btn.hidden = false; }
+    if (d.type === "error") { frame.remove(); frame = null; label.textContent = "Still frame from the model"; }
+    if (d.type === "eye") { $("#coords").textContent = `${d.lat.toFixed(4)}° N, ${d.lon.toFixed(4)}° W`; $("#alt").textContent = `${Math.round(d.alt)} m above the lagoon`; }
+  });
+  btn.onclick = () => { paused = !paused; frame?.contentWindow.postMessage({ target: "wpb", pause: paused }, "*"); btn.textContent = paused ? "Resume motion" : "Pause motion"; };
+  const heroObs = new IntersectionObserver(([e]) => frame?.contentWindow.postMessage({ target: "wpb", visible: e.isIntersecting }, "*"));
+  heroObs.observe(hero);
+})();
+
+// Process: each step decides which map layers show and where the map is focused.
+(() => {
+  const zoom = $("#zoom"), render = $("#plateRender"), tag = $("#plateTag");
+  const set = (li) => {
+    $$("#steps li").forEach((x) => x.classList.toggle("on", x === li));
+    const show = li.dataset.show.split(" ");
+    $$("[data-l]", zoom).forEach((el) => (el.style.opacity = show.includes(el.dataset.l) ? 1 : 0));
+    render.style.opacity = show.includes("render") ? 1 : 0;
+    const k = +li.dataset.zoom || 1, [cx, cy] = (li.dataset.at || "1000,1434").split(",").map(Number);
+    zoom.style.transformOrigin = `${(cx / MAP.W) * 100}% ${(cy / MAP.H) * 100}%`;
+    zoom.style.transform = `scale(${k})`;
+    tag.textContent = li.dataset.tag;
+  };
+  const narrow = matchMedia("(max-width: 900px)").matches;
+  const stepObs = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && set(e.target)), { rootMargin: narrow ? "-55% 0px -30% 0px" : "-40% 0px -40% 0px" });
+  $$("#steps li").forEach((li) => stepObs.observe(li));
+  set($("#steps li"));
+})();
+
+// Sunset to night: blend three real frames and report the sun's altitude.
+(() => {
+  const r = $("#tod"), imgs = $$("#frames img"), read = $("#sunread"), note = $("#sunnote");
+  const update = () => {
+    const v = +r.value, alt = 8.8 - 14.8 * v;
+    imgs[1].style.opacity = v <= 0.45 ? v / 0.45 : 1;
+    imgs[2].style.opacity = v <= 0.45 ? 0 : (v - 0.45) / 0.55;
+    read.textContent = `${alt.toFixed(1)}°`.replace("-", "−");
+    note.textContent = alt >= 0 ? "Sun above the horizon" : alt > -6 ? "Sun below the horizon, lights coming on" : "Civil dusk, the darkest the viewer goes";
+  };
+  r.addEventListener("input", update);
+  $$("#time .chips button").forEach((b) => (b.onclick = () => {
+    const to = +b.dataset.t, from = +r.value, t0 = performance.now();
+    if (reduce) { r.value = to; update(); return; }
+    const step = (now) => { const p = Math.min(1, (now - t0) / 700), e = 1 - (1 - p) ** 3; r.value = from + (to - from) * e; update(); if (p < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }));
+  update();
+})();
+
+// Coverage map with pan, zoom, layer toggles and viewpoint pins.
+(() => {
+  const atlas = $("#atlas"), world = $("#world"), pins = $("#pins"), cones = $("#cones");
+  const LAYERS = [
+    ["orig", "Core buildings", "64,454", "var(--sun)", true],
+    ["exp", "Expansion", "50,000", "var(--aqua)", true],
+    ["roads", "Streets", "", "#e8d7bf", true],
+    ["water", "Water", "", "#2a8099", true],
+    ["green", "Parks", "", "#3c9e60", true],
+    ["terrain", "Terrain", "", "linear-gradient(90deg,#14707a,#c8b45a)", false],
+    ["ring", "8.8 km core boundary", "", "transparent;border:2px dashed var(--sun)", false],
+    ["tiles", "Tile grid", "108", "transparent;border:1px solid #9cc", false],
+    ["views", "Viewpoints", "8", "var(--sun);border-radius:50%", true],
+  ];
+  $("#layers").insertAdjacentHTML("beforeend", LAYERS.map(([id, name, n, c, on]) =>
+    `<label><input type="checkbox" data-for="${id}" ${on ? "checked" : ""}><span><span class="sw" style="background:${c}"></span>${name}</span><small>${n}</small></label>`).join(""));
+  $$("#layers input").forEach((i) => (i.onchange = () => {
+    const el = $(`[data-m="${i.dataset.for}"]`, world);
+    if (el) el.style.opacity = i.checked ? 1 : 0;
+    if (i.dataset.for === "views") pins.style.display = i.checked ? "" : "none";
+  }));
+
+  // Camera wedges: from the eye toward the target, with the viewer's ~88° horizontal field of view.
+  cones.innerHTML = VIEWS.map(([, , [x, , z, r, yaw, p]]) => {
+    const ex = x + Math.sin(yaw) * Math.cos(p) * r, ez = z + Math.cos(yaw) * Math.cos(p) * r;
+    const dir = Math.atan2(-Math.cos(yaw), -Math.sin(yaw)), half = 0.77, len = r * 1.7;
+    const a = toPx(ex, ez), b = toPx(ex + Math.cos(dir - half) * len, ez + Math.sin(dir - half) * len), c = toPx(ex + Math.cos(dir + half) * len, ez + Math.sin(dir + half) * len);
+    return `<path class="cone" d="M${a}L${b}L${c}Z"/>`;
+  }).join("");
+  pins.innerHTML = VIEWS.map((v, i) => `<button class="pin" data-i="${i}" aria-expanded="false" aria-label="Viewpoint ${i + 1}: ${esc(v[0])}">${i + 1}</button>`).join("");
+
+  let k = 1, tx = 0, ty = 0, fitK = 1, card = null, cardI = -1;
+  const clampView = () => {
+    const w = atlas.clientWidth, h = atlas.clientHeight, sw = MAP.W * k, sh = MAP.H * k;
+    tx = sw < w ? (w - sw) / 2 : Math.min(0, Math.max(w - sw, tx));
+    ty = sh < h ? (h - sh) / 2 : Math.min(0, Math.max(h - sh, ty));
+  };
+  const apply = () => {
+    clampView();
+    world.style.transform = `translate(${tx}px,${ty}px) scale(${k})`;
+    $$(".pin", pins).forEach((b) => { const [x, , z] = VIEWS[b.dataset.i][2], [px, py] = toPx(x, z); b.style.left = tx + px * k + "px"; b.style.top = ty + py * k + "px"; });
+    const mPerPx = MAP.mpp / k, nice = [250, 500, 1000, 2000, 5000, 10000].find((m) => m / mPerPx >= 70) || 10000;
+    $("#scale").innerHTML = `${nice >= 1000 ? nice / 1000 + " km" : nice + " m"}<i style="width:${(nice / mPerPx).toFixed(0)}px"></i>`;
+    placeCard();
+  };
+  const zoomAt = (f, cx = atlas.clientWidth / 2, cy = atlas.clientHeight / 2) => {
+    const nk = Math.min(6, Math.max(fitK, k * f));
+    tx = cx - ((cx - tx) * nk) / k; ty = cy - ((cy - ty) * nk) / k; k = nk; apply();
+  };
+  const fit = () => { fitK = Math.min(atlas.clientWidth / MAP.W, atlas.clientHeight / MAP.H); k = fitK; apply(); };
+  const focus = (x, z, nk) => { const [px, py] = toPx(x, z); k = nk; tx = atlas.clientWidth / 2 - px * k; ty = atlas.clientHeight / 2 - py * k; apply(); };
+  const mapRO = new ResizeObserver(() => { const f = k / fitK; fitK = Math.min(atlas.clientWidth / MAP.W, atlas.clientHeight / MAP.H); k = Math.max(fitK, fitK * f); apply(); });
+  mapRO.observe(atlas);
+  fit(); focus(-900, 0, Math.max(fitK * 1.6, atlas.clientWidth / MAP.W));
+
+  $("#zin").onclick = () => zoomAt(1.5);
+  $("#zout").onclick = () => zoomAt(1 / 1.5);
+  $("#zfit").onclick = fit;
+  atlas.addEventListener("keydown", (e) => {
+    const m = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key];
+    if (m) { e.preventDefault(); tx += m[0]; ty += m[1]; apply(); }
+    if (e.key === "+" || e.key === "=") zoomAt(1.3);
+    if (e.key === "-") zoomAt(1 / 1.3);
+  });
+  atlas.addEventListener("wheel", (e) => {
+    if (!e.ctrlKey && !e.metaKey && !atlas.matches(":focus-within")) return;
+    e.preventDefault();
+    const r = atlas.getBoundingClientRect();
+    zoomAt(Math.exp(-e.deltaY * 0.0022), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+
+  const pts = new Map(); let pinch = 0, moved = 0;
+  atlas.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".pin,.panel,.zoombtns,.card")) return;
+    atlas.setPointerCapture(e.pointerId); pts.set(e.pointerId, e); moved = 0;
+    if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); }
+  });
+  atlas.addEventListener("pointermove", (e) => {
+    const r = atlas.getBoundingClientRect();
+    const wx = (e.clientX - r.left - tx) / k * MAP.mpp + MAP.x0, wz = (e.clientY - r.top - ty) / k * MAP.mpp + MAP.z0;
+    $("#cursor").textContent = latlon(wx, wz);
+    if (!pts.has(e.pointerId)) return;
+    const prev = pts.get(e.pointerId); pts.set(e.pointerId, e);
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (pinch) zoomAt(d / pinch, (a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top);
+      pinch = d; return;
+    }
+    tx += e.clientX - prev.clientX; ty += e.clientY - prev.clientY; moved += Math.abs(e.movementX) + Math.abs(e.movementY); apply();
+  });
+  const up = (e) => { pts.delete(e.pointerId); pinch = 0; };
+  atlas.addEventListener("pointerup", up); atlas.addEventListener("pointercancel", up);
+
+  function placeCard() {
+    if (!card) return;
+    const [x, , z] = VIEWS[cardI][2], [px, py] = toPx(x, z);
+    const w = atlas.clientWidth, h = atlas.clientHeight, cw = card.offsetWidth, ch = card.offsetHeight;
+    let left = tx + px * k + 24, top = ty + py * k - ch / 2;
+    if (left + cw > w - 10) left = tx + px * k - cw - 24;
+    card.style.left = Math.max(10, Math.min(w - cw - 10, left)) + "px";
+    card.style.top = Math.max(10, Math.min(h - ch - 10, top)) + "px";
+  }
+  const closeCard = () => { card?.remove(); card = null; $$(".pin", pins).forEach((b) => b.setAttribute("aria-expanded", "false")); };
+  pins.addEventListener("click", (e) => {
+    const b = e.target.closest(".pin"); if (!b) return;
+    closeCard(); cardI = +b.dataset.i; b.setAttribute("aria-expanded", "true");
+    const [name, note, [x, , z]] = VIEWS[cardI];
+    card = document.createElement("div"); card.className = "card"; card.setAttribute("role", "dialog"); card.setAttribute("aria-label", name);
+    card.innerHTML = `<img src="assets/img/views/v${cardI}-sunset.jpg" alt="${esc(name)} rendered at sunset"><button class="x" aria-label="Close">×</button><div><h3>${cardI + 1}. ${esc(name)}</h3><p>${esc(note)}. ${latlon(x, z)}</p><a class="btn go" href="explore/index.html?view=${cardI}">Open this view in 3D</a></div>`;
+    atlas.append(card); $(".x", card).onclick = closeCard; $("img", card).onload = placeCard; placeCard();
+  });
+  atlas.addEventListener("keydown", (e) => e.key === "Escape" && closeCard());
+})();
+
+// Viewpoint strip.
+(() => {
+  const strip = $("#strip");
+  strip.innerHTML = VIEWS.map(([name, note], i) => `<figure>
+    <a class="shot" href="explore/index.html?view=${i}" aria-label="Open ${esc(name)} in the 3D viewer">
+      <img src="assets/img/views/v${i}-sunset.jpg" alt="${esc(name)}, rendered at sunset" loading="lazy">
+      <img class="n" data-src="assets/img/views/v${i}-night.jpg" alt="" loading="lazy">
+      <span>Open in 3D</span>
+    </a>
+    <figcaption><b>${i + 1}</b><h3>${esc(name)}</h3><p>${esc(note)}</p></figcaption>
+  </figure>`).join("");
+  const t = $("#nightToggle");
+  t.onclick = () => {
+    const on = t.getAttribute("aria-pressed") !== "true";
+    $$("img.n", strip).forEach((im) => { if (!im.src) im.src = im.dataset.src; });
+    t.setAttribute("aria-pressed", on); strip.classList.toggle("night", on);
+  };
+  const go = (d) => { const w = strip.querySelector("figure").offsetWidth + 20; strip.scrollBy({ left: d * w, behavior: reduce ? "auto" : "smooth" }); };
+  $("#prev").onclick = () => go(-1); $("#next").onclick = () => go(1);
+  strip.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") { e.preventDefault(); go(1); } if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); } });
+})();
+
+// Run it: commands taken from the project README.
+(() => {
+  const TABS = [
+    ["View locally", `<span class="c"># from the repository root</span>
+python -m http.server 8000
+<span class="c"># then open http://localhost:8000/explore/</span>
+
+<span class="c"># or pack everything into one offline HTML file</span>
+cd source
+python portable/bundle.py
+<span class="c"># → build/release/WPB-Expanded.html</span>`, "The viewer needs to be served over HTTP; opening the file directly will not load the city mesh. The bundled single file works offline."],
+    ["Rebuild from tiles", `cd source
+python -m pip install -r requirements.txt
+mkdir -p data
+python prepare.py      <span class="c"># decode 108 vector tiles</span>
+python bake.py         <span class="c"># terrain, streets, buildings, cars</span>
+python sky.py
+python portable/bundle.py`, "The intermediate layers file is a Python pickle. Generate it yourself with prepare.py rather than loading one from elsewhere. To fetch the tiles again, run tiles/fetch.py inside tiles; the snapshot URL may expire."],
+    ["Render on a Mac", `cd source
+brew install sdl2-compat jpeg-turbo ffmpeg
+bash build.sh
+./build/perth view
+./build/perth 3840 2160 4 0 959 film/frames
+ffmpeg -framerate 24 -i film/frames/%04d.jpg \\
+  -c:v libx264 -crf 17 -pix_fmt yuv420p WPB-Metal.mp4`, "Needs Xcode command line tools, Homebrew and Metal ray tracing. The 40-second camera path lives in src/camera.hpp. Not yet compiled or tested for this adaptation."],
+    ["Record a browser video", `cd source
+python portable/bundle.py
+python -m pip install playwright
+python -m playwright install chromium
+python film.py 144
+ffmpeg -framerate 24 -i frames/%04d.jpg \\
+  -c:v libx264 -crf 17 -pix_fmt yuv420p WPB.mp4`, "Use an empty frames directory; the script skips frames that already exist. The recording follows the downtown orbit."],
+  ];
+  const tabs = $("#tabs"), cmd = $("#cmd"), note = $("#cmdNote");
+  tabs.innerHTML = TABS.map(([n], i) => `<button role="tab" id="tab${i}" aria-selected="${i === 0}" aria-controls="panel">${n}</button>`).join("");
+  const show = (i) => { $$("button", tabs).forEach((b, j) => b.setAttribute("aria-selected", i === j)); cmd.innerHTML = TABS[i][1]; note.textContent = TABS[i][2]; $("#panel").setAttribute("aria-labelledby", "tab" + i); };
+  $$("button", tabs).forEach((b, i) => (b.onclick = () => show(i)));
+  tabs.addEventListener("keydown", (e) => { const all = $$("button", tabs), i = all.indexOf(document.activeElement); if (i < 0) return; const j = e.key === "ArrowRight" ? (i + 1) % all.length : e.key === "ArrowLeft" ? (i + all.length - 1) % all.length : -1; if (j >= 0) { all[j].focus(); show(j); } });
+  show(0);
+  const copy = (btn, text) => navigator.clipboard.writeText(text).then(() => { btn.textContent = "Copied"; setTimeout(() => (btn.textContent = btn.dataset.l), 1600); }, () => { btn.textContent = "Select and copy"; });
+  const c1 = $("#copy"), c2 = $("#copyBib"); c1.dataset.l = "Copy"; c2.dataset.l = "Copy citation";
+  c1.onclick = () => copy(c1, cmd.textContent.split("\n").filter((l) => l.trim() && !l.trim().startsWith("#")).join("\n"));
+  c2.onclick = () => copy(c2, $("#bib").textContent);
+})();
+}
+</script>
+</body>
+</html>

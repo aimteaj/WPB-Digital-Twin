@@ -1,0 +1,66 @@
+{
+ "map": {
+  "width": 2000,
+  "height": 2868,
+  "x0": -13200,
+  "x1": 4700,
+  "z0": -12472.535909999853,
+  "z1": 13200,
+  "metres_per_px": 8.950000000000001
+ },
+ "origin": {
+  "lat": 26.712,
+  "lon": -80.05
+ },
+ "tiles": {
+  "vector": 108,
+  "terrain": 9
+ },
+ "counts": {
+  "water": 2463,
+  "transportation": 93309,
+  "landcover": 3550,
+  "landuse": 1963,
+  "building": 129627
+ },
+ "buildings": {
+  "original": 64454,
+  "expanded": 50000,
+  "total": 114454,
+  "footprint_km2": 36.41034484739685,
+  "height_median_m": 5.0,
+  "height_max_m": 130.0,
+  "over_50m": 41,
+  "over_100m": 4,
+  "tallest_at": {
+   "x": -464.2736852657032,
+   "z": -605.7803442332736,
+   "lat": 26.717457480578677,
+   "lon": -80.05466606718859
+  },
+  "expanded_extent_m": 12703.982644687647
+ },
+ "roads_km": {
+  "path": 3182.7,
+  "service": 2487.3,
+  "minor": 2309.2,
+  "tertiary": 366.0,
+  "secondary": 257.1,
+  "primary": 204.0,
+  "motorway": 164.5,
+  "rail": 149.8,
+  "trunk": 56.9,
+  "track": 49.1,
+  "pier": 21.8,
+  "minor_construction": 1.8,
+  "ferry": 0.8,
+  "raceway": 0.6
+ },
+ "roads_km_total": 9251.9,
+ "water_km2_in_frame": 126.96275652927595,
+ "frame_km2": 459.5383927889973,
+ "terrain_m": {
+  "raw_min": -49.0,
+  "raw_max": 105.0
+ }
+}

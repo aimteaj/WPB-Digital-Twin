@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Explore the West Palm Beach twin in 3D</title>
+<meta name="claude:search" content="A full-screen interactive 3D model of West Palm Beach, Florida, built from open map data and rendered with WebGL 2. Visitors orbit, zoom and fly over 114,454 buildings around the Lake Worth Lagoon, jump between eight viewpoints and move the light from sunset to night. It resembles a flight simulator or a city digital twin viewer.">
+<meta name="description" content="Fly over 114,454 buildings of West Palm Beach in your browser. Live WebGL 2 digital twin by FAU I-SMART and the SPEED Lab.">
+<meta name="theme-color" content="#0b2a3a">
+<link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../source/portable/city.gz" as="fetch" crossorigin>
+<style>
+@font-face{font-family:Overpass;src:url(../assets/fonts/overpass.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:dark;--lagoon:#0b2a3a;--deep:#071a26;--sky:#f6b994;--sun:#ffb86b;--aqua:#7fe3e0;--ink:#eaf4f4;--haze:#9db8bf;--glass:rgba(7,26,38,.72);--line:rgba(234,244,244,.16)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--deep);color:var(--ink);font:15px/1.45 Overpass,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+canvas{position:fixed;inset:0;width:100%;height:100%;cursor:grab;touch-action:none;display:block}
+canvas:active{cursor:grabbing}
+a{color:inherit}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* loading veil */
+#veil{position:fixed;inset:0;display:grid;place-items:center;background:var(--deep) url(../assets/img/hero-1280.jpg) center/cover;transition:opacity .9s ease,visibility .9s}
+#veil::before{content:"";position:absolute;inset:0;background:linear-gradient(rgba(7,26,38,.35),rgba(7,26,38,.85));backdrop-filter:blur(6px)}
+#veil div{position:relative;width:min(420px,84vw)}
+#veil h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:800;letter-spacing:-.02em}
+#veil p{margin:0 0 18px;color:var(--haze)}
+.track{height:4px;background:var(--line);border-radius:2px;overflow:hidden}
+#progress{height:100%;background:var(--sun);transform:scaleX(.03);transform-origin:left;transition:transform .25s}
+#status{display:block;margin-top:12px;color:var(--ink);font-size:14px;min-height:1.4em}
+body.ready #veil{opacity:0;visibility:hidden}
+body.failed #veil div::after{content:"This page needs WebGL 2 with hardware acceleration. The project site has still images of every viewpoint.";display:block;margin-top:10px;color:var(--sky)}
+
+/* chrome */
+.ui{position:fixed;z-index:2;opacity:0;transition:opacity .6s .3s}
+body.ready .ui{opacity:1}
+header.ui{top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:18px clamp(14px,2.5vw,32px);background:linear-gradient(rgba(7,26,38,.75),transparent);pointer-events:none}
+header.ui>*{pointer-events:auto}
+.brand{display:flex;flex-direction:column;gap:2px;text-decoration:none}
+.brand b{font-size:clamp(20px,2.2vw,28px);font-weight:800;letter-spacing:-.02em;line-height:1.05}
+.brand span{color:var(--haze);font-size:13px}
+.meta{text-align:right;font-size:13px;color:var(--haze)}
+#readout{display:block;color:var(--ink);font-size:14px}
+.back{display:inline-block;margin-top:8px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;text-decoration:none;font-size:13px;background:var(--glass)}
+.back:hover{border-color:var(--sun)}
+
+aside.ui{left:clamp(14px,2.5vw,32px);top:50%;transform:translateY(-50%);width:228px;background:var(--glass);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;padding:8px}
+aside h2{font-size:13px;font-weight:600;color:var(--haze);margin:6px 10px 6px}
+aside ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+aside button{width:100%;display:grid;grid-template-columns:20px 1fr;gap:8px;align-items:baseline;text-align:left;background:none;border:0;border-radius:9px;padding:8px 10px;min-height:40px}
+aside button:hover{background:rgba(234,244,244,.07)}
+aside button[aria-current=true]{background:rgba(255,184,107,.16);color:#fff}
+aside button[aria-current=true] i{color:var(--sun)}
+aside i{font-style:normal;color:var(--haze);font-size:13px}
+#viewNote{margin:8px 10px 4px;color:var(--haze);font-size:13px;line-height:1.35}
+
+footer.ui{left:50%;bottom:clamp(12px,2.5vw,28px);transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:center;background:var(--glass);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:999px;padding:6px}
+.attrib{right:clamp(14px,2.5vw,32px);bottom:clamp(14px,2.5vw,30px);font-size:12px;color:var(--haze);background:var(--glass);padding:4px 10px;border-radius:6px;text-decoration:none}
+.attrib:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:999px;border:0;background:transparent}
+.btn:hover{background:rgba(234,244,244,.08)}
+.btn[aria-pressed=true]{background:var(--sun);color:var(--deep);font-weight:700}
+.btn svg{width:18px;height:18px;flex:none}
+.time{display:flex;align-items:center;gap:10px;padding:0 14px;height:44px;font-size:14px}
+.time input{width:150px;accent-color:var(--sun);height:44px}
+#sunAlt{width:4.6em;color:var(--haze);font-size:13px}
+select#view{display:none}
+#fps{color:var(--haze);font-size:12px}
+
+dialog{max-width:min(92vw,560px);max-height:82vh;background:#0e2f40;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:22px 24px}
+dialog::backdrop{background:rgba(3,10,16,.6)}
+dialog h2{margin:0 0 12px;font-size:22px;font-weight:800}
+dialog table{border-collapse:collapse;width:100%;font-size:15px}
+dialog td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+dialog td:first-child{width:42%;color:var(--sun);font-weight:600}
+dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 Overpass,system-ui,sans-serif;color:var(--haze)}
+dialog form{text-align:right;margin-top:14px}
+dialog form button{height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:none}
+
+@media (max-width:860px){
+  aside.ui{top:auto;transform:none;bottom:84px;left:12px;right:12px;width:auto;padding:6px}
+  aside h2,#viewNote{display:none}
+  aside ol{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:4px}
+  aside li{flex:none;scroll-snap-align:start}
+  aside button{white-space:nowrap;min-height:44px}
+  .time input{width:96px}
+  .time{padding:0 6px;gap:6px}
+  .hide-s{display:none}
+  footer.ui{left:8px;right:8px;width:auto;transform:none;flex-wrap:nowrap;justify-content:space-between;border-radius:16px;padding:4px;gap:0}
+  .btn{padding:0 11px}
+  #creditsBtn{display:none}
+  .attrib{bottom:148px;right:12px;font-size:11px}
+  #readout{font-size:13px}
+  .meta .back{margin-top:4px}
+}
+body.embed .ui,body.embed #veil{display:none}
+body.embed canvas{pointer-events:none}
+</style>
+</head>
+<body>
+<script>if(/[?&#]embed/.test(location.search+location.hash))document.body.classList.add("embed")</script>
+<canvas aria-label="Interactive three-dimensional model of West Palm Beach, Florida"></canvas>
+
+<div id="veil" role="status" aria-live="polite">
+  <div>
+    <h1>West Palm Beach in 3D</h1>
+    <p>114,454 buildings around the Lake Worth Lagoon, rendered live by your graphics card.</p>
+    <div class="track"><div id="progress"></div></div>
+    <span id="status">Preparing the scene…</span>
+  </div>
+</div>
+
+<header class="ui">
+  <a class="brand" href="../index.html" title="Back to the project site">
+    <b>West Palm Beach twin</b>
+    <span>FAU I-SMART and SPEED Lab</span>
+  </a>
+  <div class="meta">
+    <span id="readout" aria-live="off"></span>
+    <span id="fps" class="hide-s"></span>
+    <br><a class="back" href="../index.html">Project site</a>
+  </div>
+</header>
+
+<aside class="ui" aria-label="Viewpoints">
+  <h2>Viewpoints</h2>
+  <ol id="views"></ol>
+  <p id="viewNote"></p>
+  <select id="view" aria-hidden="true" tabindex="-1"></select>
+</aside>
+
+<footer class="ui" aria-label="View controls">
+  <button class="btn" id="play" aria-pressed="true" title="Orbit (Space)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg><span class="hide-s">Stop orbit</span>
+  </button>
+  <label class="time" title="Moves the sun from 8.8° above the horizon to civil dusk">
+    <span class="hide-s">Sunset</span>
+    <input id="night" type="range" min="0" max="1" step=".01" value="0" aria-label="Time of day, sunset to night">
+    <span class="hide-s">Night</span>
+    <output id="sunAlt" for="night"></output>
+  </label>
+  <button class="btn" id="shot" title="Save a JPEG of this view">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span class="hide-s">Save image</span>
+  </button>
+  <button class="btn" id="expand" title="Full screen">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="hide-s">Full screen</span>
+  </button>
+  <button class="btn" id="helpBtn" title="Controls">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg><span class="hide-s">Controls</span>
+  </button>
+  <button class="btn" id="creditsBtn" title="Data credits">
+    <span>Credits</span>
+  </button>
+</footer>
+<a class="ui attrib" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+
+<dialog id="help" aria-labelledby="helpTitle">
+  <h2 id="helpTitle">Getting around</h2>
+  <table>
+    <tr><td>Drag</td><td>Orbit around the point of interest</td></tr>
+    <tr><td>Scroll or pinch</td><td>Move closer or further away</td></tr>
+    <tr><td>W A S D</td><td>Fly forward, left, back and right</td></tr>
+    <tr><td>Q and E</td><td>Lower or raise the camera</td></tr>
+    <tr><td>1 to 8</td><td>Jump to a viewpoint</td></tr>
+    <tr><td>Space</td><td>Start or stop the slow orbit</td></tr>
+    <tr><td>Time slider</td><td>Lower the sun from 8.8° to 6° below the horizon; window and street lights come on</td></tr>
+  </table>
+  <p style="color:var(--haze);font-size:14px">Positions and altitude are approximate, and the camera can pass through buildings. Façades, lights, rooftop equipment and traffic are synthetic.</p>
+  <form method="dialog"><button type="button" id="helpCredits" style="margin-right:8px">Data credits</button><button>Close</button></form>
+</dialog>
+
+<dialog id="credits" aria-labelledby="creditsTitle">
+  <h2 id="creditsTitle">Data and code credits</h2>
+  <pre>Map data © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
+The adapted geographic database, including the portable city mesh and ground atlas, is offered under the Open Database License (ODbL) 1.0.
+
+Vector tiles: OpenFreeMap and OpenMapTiles, https://openfreemap.org/
+Elevation: AWS Terrain Tiles (Mapzen Terrarium; USGS and other sources)
+Sky: Industrial Sunset (Pure Sky) by Sergej Majboroda and Jarod Guest, Poly Haven, CC0
+
+Renderer adapted from Perth Synthetic Reality by elcronos and contributors (MIT License), https://github.com/elcronos/perth-synthetic-reality
+
+West Palm Beach adaptation: FAU I-SMART and the SPEED Lab, Florida Atlantic University.</pre>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+
+<script type="module">
+import { VIEWS } from "./viewer.js";
+const list = document.getElementById("views"), sel = document.getElementById("view");
+list.innerHTML = VIEWS.map((v, i) => `<li><button data-view="${i}" aria-current="false" title="Key ${i + 1}"><i>${i + 1}</i><span>${v.name}</span></button></li>`).join("");
+sel.innerHTML = VIEWS.map((v) => `<option>${v.name}</option>`).join("");
+const night = document.getElementById("night"), alt = document.getElementById("sunAlt");
+const showAlt = () => (alt.textContent = `${(8.8 - 14.8 * night.value).toFixed(1)}°`);
+night.addEventListener("input", showAlt); showAlt();
+new MutationObserver(showAlt).observe(night, { attributes: true });
+const help = document.getElementById("help"), credits = document.getElementById("credits");
+document.getElementById("helpBtn").onclick = () => help.showModal();
+document.getElementById("creditsBtn").onclick = () => credits.showModal();
+document.getElementById("helpCredits").onclick = () => { help.close(); credits.showModal(); };
+const expand = document.getElementById("expand");
+expand.hidden = !document.fullscreenEnabled;
+expand.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+document.addEventListener("keydown", (e) => { if (e.key === "?" ) help.showModal(); });
+</script>
+</body>
+</html>
